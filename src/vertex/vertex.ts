@@ -1,6 +1,6 @@
 import { ResponseSchema, VertexAI } from '@google-cloud/vertexai';
-import { Injectable, OnModuleInit } from '@nestjs/common';
-import { readFileSync } from 'fs';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { existsSync, readFileSync } from 'fs';
 
 @Injectable()
 export class VertexProvider implements OnModuleInit {
@@ -16,6 +16,13 @@ export class VertexProvider implements OnModuleInit {
   }
 
   onModuleInit() {
+    if (!this._keyFile || !existsSync(this._keyFile)) {
+      new Logger(VertexProvider.name).warn(
+        `Vertex AI key file not found (${this._keyFile}). AI features are disabled.`,
+      );
+      return;
+    }
+
     this._vertex = new VertexAI({
       project: this.getProjectId(),
       location: this._location,
@@ -28,6 +35,10 @@ export class VertexProvider implements OnModuleInit {
     responseSchema: ResponseSchema;
     prompt: string;
   }): Promise<T> {
+    if (!this._vertex) {
+      throw new Error('Vertex AI is not configured');
+    }
+
     const result = await this._vertex
       .getGenerativeModel({
         model: options.model || 'gemini-2.5-flash',

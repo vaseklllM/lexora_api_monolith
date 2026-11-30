@@ -22,6 +22,18 @@ async function main() {
   console.log('📚 Seeding languages...');
 
   for (const language of languages) {
+    if (!voices) {
+      await prisma.language.create({
+        data: {
+          ...language,
+          googleTtsVoiceFemaleName: [],
+          googleTtsVoiceMaleName: [],
+        },
+      });
+      console.log(`✅ Language ${language.name} (${language.code}) seeded`);
+      continue;
+    }
+
     const languageVoices = voices.filter((voice) => {
       return voice.languageCodes.includes(language.code);
     });

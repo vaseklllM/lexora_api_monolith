@@ -5,7 +5,14 @@ export type IVoice = {
   naturalSampleRateHertz: number;
 };
 
-export async function loadGoogleVoices() {
+export async function loadGoogleVoices(): Promise<IVoice[] | null> {
+  if (!process.env.GOOGLE_API) {
+    console.warn(
+      '⚠️ GOOGLE_API is not set, seeding languages without TTS voices',
+    );
+    return null;
+  }
+
   const res = await fetch(
     `https://texttospeech.googleapis.com/v1/voices?key=${process.env.GOOGLE_API}`,
     {
@@ -16,7 +23,10 @@ export async function loadGoogleVoices() {
 
   if (!res.ok) {
     const errorText = await res.text();
-    throw new Error(`Get voices failed: ${errorText}`);
+    console.warn(
+      `⚠️ Get voices failed, seeding without TTS voices: ${errorText}`,
+    );
+    return null;
   }
 
   const data: {

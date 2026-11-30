@@ -7,6 +7,11 @@ const prisma = new PrismaClient();
 (async () => {
   const voices = await loadGoogleVoices();
 
+  if (!voices) {
+    console.error('❌ Could not load Google voices');
+    process.exit(1);
+  }
+
   const languages = await prisma.language.findMany({});
 
   console.log('📚 Seeding languages voices...');
