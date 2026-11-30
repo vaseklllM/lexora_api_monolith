@@ -5,12 +5,12 @@ export type IVoice = {
   naturalSampleRateHertz: number;
 };
 
-export async function loadGoogleVoices(): Promise<IVoice[] | null> {
+export async function loadGoogleVoices(): Promise<IVoice[] | undefined> {
   if (!process.env.GOOGLE_API) {
     console.warn(
       '⚠️ GOOGLE_API is not set, seeding languages without TTS voices',
     );
-    return null;
+    return undefined;
   }
 
   const res = await fetch(
@@ -26,7 +26,7 @@ export async function loadGoogleVoices(): Promise<IVoice[] | null> {
     console.warn(
       `⚠️ Get voices failed, seeding without TTS voices: ${errorText}`,
     );
-    return null;
+    return undefined;
   }
 
   const data: {

@@ -47,6 +47,18 @@ All detailed project docs live in `docs-claude/`. Read the relevant file before 
 
 ---
 
+## Agents: .claude/agents/
+
+| Agent | When to use |
+| --- | --- |
+| `planner` | Before any non-trivial feature or fix: researches this repo, the client and the docs, returns a step-by-step plan. Read only. |
+| `test-writer` | After changing or adding service or strategy logic: writes or extends Jest unit tests and runs them. |
+| `code-reviewer` | After implementation and tests: reviews changed code against `CLAUDE.md` and `docs-claude/`, runs type-check and lint. Reports only, does not edit. |
+
+Typical flow for a feature: `planner` → implement → `test-writer` → `code-reviewer` → fix findings.
+
+---
+
 ## Critical conventions
 
 - **One module per domain** in `src/<domain>/`: `<domain>.controller.ts`, `<domain>.service.ts`, `<domain>.module.ts`, `dto/`.
@@ -57,6 +69,28 @@ All detailed project docs live in `docs-claude/`. Read the relevant file before 
 - **Limits and timings live in `src/common/config.ts`** (name lengths, token lifetimes, review interval), never inline. The client mirrors some of them in `src/shared/config/config.ts`.
 - **Validation errors keep the shape** `{ statusCode, error, message: string[], errors: { field: string[] } }`. The client maps `errors` to form fields, so do not change it.
 - **Pre-commit** (husky + lint-staged) runs prettier and eslint with `--max-warnings 0`.
+
+
+### General code rules
+
+- **Optional properties use `prop?: Type`**, not `prop: Type | undefined`. An object parameter whose fields are all optional is itself optional.
+- **No `null` as "no value". A value is either present or `undefined`.** This applies to DTOs, service return types, helper results and local variables. Use `prop?: Type`, return `T | undefined`, never `T | null`. Never write `value || undefined`.
+  - Prisma returns `null` for empty columns: convert at the boundary when building a response DTO (`avatar: user.avatar ?? undefined`), so the API never sends `null` to the client.
+  - The only allowed `null` is where Prisma itself needs it to read or write SQL `NULL`: `where: { parentId: null }`, `data: { folderId: null }`, `parentId: dto.parentFolderId ?? null`. Keep it inside the Prisma call.
+  - External libraries that return `null` (ioredis `get`, Passport `validate`, raw SQL aggregates) are converted to `undefined` right where the value enters our code, unless the library contract requires returning `null` back to it.
+- **Exhaustive switch:** every `switch` over a union or enum ends with `default: { const _check: never = value; throw new Error(...) }`. Blank line between cases.
+- **Guard clauses over nested ternaries** once a branch is more than a trivial one-liner.
+- **No cryptic abbreviations:** `deckId`, `folderId`, `cardIds`, never `did`, `fid`, `c` when the meaning is not obvious.
+- **JSDoc on every new exported helper, util and non-trivial service method:** one or two sentences plus an `@example` where a call is not obvious.
+- **Export only what is imported elsewhere.** Before finishing, grep every new `export` and drop the unused ones.
+- **Blank lines group code by purpose,** always a blank line before `return`.
+- **No `console.*` in app code** (seed scripts in `src/common/seeds/` are the exception); use Nest's `Logger` when logging is really needed.
+
+### Verification and git
+
+- **Run `npm run type-check` and `npm run lint` after every change** before reporting done. Add or extend `*.spec.ts` tests when changing service logic (mastery math, ownership checks, conflicts).
+- **Never touch git staging:** no `git add`, `git mv`, `git rm`, no commits unless the user explicitly asks in that instance. Every change stays unstaged for the user's review.
+- **Commits:** no `Co-Authored-By` or Claude attribution trailers in commit messages.
 
 ---
 
