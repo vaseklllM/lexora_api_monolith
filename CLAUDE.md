@@ -68,6 +68,17 @@ Internal refactors, private helpers and bug fixes that do not change behaviour d
 
 Typical flow for a feature: `planner` → implement → `test-writer` → `code-reviewer` → fix findings.
 
+**Mandatory before reporting done (every task that changes code):**
+1. `test-writer`, if the change adds or changes logic that needs tests (components, hooks, utils, schemas, services). Skip it only when there is genuinely nothing to test (docs, config, pure markup or style tweaks) and say why in the final message.
+2. `code-reviewer`, always, on all changed code. When a task touches both repos, review the changes in each repo.
+3. Fix the findings, re-run type-check, lint and tests, then report. Only after that write «Готово».
+
+---
+
+## Reporting to the user
+
+- **Signal completion:** when a task is fully finished (code, tests, checks, docs all done, nothing left running), end the final message with the word **«Готово»** on its own line. Never write it in intermediate updates, while background work is still running, or when waiting for the user's answer.
+
 ---
 
 ## Critical conventions

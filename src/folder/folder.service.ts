@@ -1,10 +1,12 @@
 import {
+  BadRequestException,
   ConflictException,
   forwardRef,
   Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { DatabaseService } from '../database/database.service';
 import { CreateFolderDto } from './dto/create-folder.dto';
 import { CreateFolderResponseDto } from './dto/create-folder-response.dto';
@@ -12,6 +14,8 @@ import { RenameFolderDto } from './dto/rename-folder.dto';
 import { RenameFolderResponseDto } from './dto/rename-folder-response.dto';
 import { DeleteFolderDto } from './dto/delete-folder.dto';
 import { DeleteFolderResponseDto } from './dto/delete-folder-response.dto';
+import { MoveFolderDto } from './dto/move-folder.dto';
+import { MoveFolderResponseDto } from './dto/move-folder-response.dto';
 import {
   FolderBreadcrumbDto,
   FolderDto,
@@ -66,18 +70,16 @@ export class FolderService {
     });
 
     return await Promise.all(
-      parentFolders?.map(
-        async (childFolder): Promise<FolderDto> => ({
-          id: childFolder.id,
-          name: childFolder.name,
-          createdAt: childFolder.createdAt.toISOString(),
-          updatedAt: childFolder.updatedAt.toISOString(),
-          numberOfCards: await this.getNumberOfCardsInFolder(
-            userId,
-            childFolder.id,
-          ),
-        }),
-      ) ?? [],
+      parentFolders?.map(async (childFolder): Promise<FolderDto> => ({
+        id: childFolder.id,
+        name: childFolder.name,
+        createdAt: childFolder.createdAt.toISOString(),
+        updatedAt: childFolder.updatedAt.toISOString(),
+        numberOfCards: await this.getNumberOfCardsInFolder(
+          userId,
+          childFolder.id,
+        ),
+      })) ?? [],
     );
   }
 
@@ -306,5 +308,97 @@ export class FolderService {
     await this.cardService.deleteUnuseSoundUrls(transactionResult.soundUrls);
 
     return { message: 'Folder deleted successfully' };
+  }
+
+  /**
+   * Moves a folder into another folder, or to the root when `toFolderId` is omitted.
+   * Throws 404 for an unknown folder or target, 400 when the target is the folder itself
+   * or its descendant, 409 when the target already has a folder with the same name.
+   *
+   * @example
+   * await folderService.move(userId, { folderId, toFolderId });
+   */
+  async move(
+    userId: string,
+    moveFolderDto: MoveFolderDto,
+  ): Promise<MoveFolderResponseDto> {
+    // Serializable: two concurrent "A into B" / "B into A" moves must not both
+    // pass the ancestor check and leave a parent cycle behind.
+    await this.databaseService.$transaction(
+      async (tx) => {
+        const folder = await tx.folder.findFirst({
+          where: { id: moveFolderDto.folderId, userId },
+        });
+
+        if (!folder) {
+          throw new NotFoundException('Folder not found');
+        }
+
+        const toFolderId = moveFolderDto.toFolderId;
+
+        if (toFolderId) {
+          const targetFolder = await tx.folder.findFirst({
+            where: { id: toFolderId, userId },
+          });
+
+          if (!targetFolder) {
+            throw new NotFoundException('Target folder not found');
+          }
+
+          // Walk up from the target to the root: the moved folder must not be
+          // the target itself or one of its ancestors, otherwise we get a cycle.
+          let currentFolderId: string | undefined = targetFolder.id;
+          // Safety net against an already corrupted tree: never visit a folder twice.
+          const visitedFolderIds = new Set<string>();
+
+          while (currentFolderId && !visitedFolderIds.has(currentFolderId)) {
+            visitedFolderIds.add(currentFolderId);
+
+            if (currentFolderId === folder.id) {
+              const message =
+                'Cannot move a folder into itself or its subfolder';
+
+              throw new BadRequestException({
+                statusCode: 400,
+                error: 'Bad Request',
+                message: [message],
+                errors: { toFolderId: [message] },
+              });
+            }
+
+            const parent: { parentId: string | null } | null =
+              await tx.folder.findFirst({
+                where: { id: currentFolderId, userId },
+                select: { parentId: true },
+              });
+
+            currentFolderId = parent?.parentId ?? undefined;
+          }
+        }
+
+        const sameNameFolder = await tx.folder.findFirst({
+          where: {
+            userId,
+            name: folder.name,
+            parentId: toFolderId ?? null,
+            id: { not: folder.id },
+          },
+        });
+
+        if (sameNameFolder) {
+          throw new ConflictException(
+            `Folder with name '${sameNameFolder.name}' already exists`,
+          );
+        }
+
+        await tx.folder.update({
+          where: { id: folder.id },
+          data: { parentId: toFolderId ?? null },
+        });
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+
+    return { message: 'Folder moved successfully' };
   }
 }

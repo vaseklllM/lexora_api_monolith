@@ -22,6 +22,8 @@ import { RenameFolderResponseDto } from './dto/rename-folder-response.dto';
 import { DeleteFolderDto } from './dto/delete-folder.dto';
 import { DeleteFolderResponseDto } from './dto/delete-folder-response.dto';
 import { FolderResponseDto } from './dto/folder-response.dto';
+import { MoveFolderDto } from './dto/move-folder.dto';
+import { MoveFolderResponseDto } from './dto/move-folder-response.dto';
 
 @ApiTags('Folders')
 @Controller('folder')
@@ -71,6 +73,21 @@ export class FolderController {
     @CurrentUser() user: ICurrentUser,
   ): Promise<DeleteFolderResponseDto> {
     return this.folderService.delete(user.id, deleteFolderDto);
+  }
+
+  @Patch('move')
+  @Auth()
+  @ApiOperation({ summary: 'Move a folder into another folder or to the root' })
+  @ApiOkResponse({
+    description: 'Returns the message about moved folder',
+    type: MoveFolderResponseDto,
+  })
+  @ValidateResponse(MoveFolderResponseDto)
+  move(
+    @Body() moveFolderDto: MoveFolderDto,
+    @CurrentUser() user: ICurrentUser,
+  ): Promise<MoveFolderResponseDto> {
+    return this.folderService.move(user.id, moveFolderDto);
   }
 
   @Get(':id')

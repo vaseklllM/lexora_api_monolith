@@ -341,6 +341,7 @@ The API has the following main endpoint groups:
 
 - `POST /folder/create` - create folder
 - `PATCH /folder/rename` - rename folder
+- `PATCH /folder/move` - move folder into another folder or to the root
 - `DELETE /folder/delete` - delete folder
 
 ### Decks (`/deck`)

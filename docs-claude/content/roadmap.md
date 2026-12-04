@@ -8,7 +8,7 @@ CRUD for the user's own learning material: nested folders, decks inside folders 
 
 ```
 src/
-├── folder/      ← folder.controller.ts, folder.service.ts (getFolders, getFolder, breadcrumbs, create, rename, delete), folder.service.spec.ts
+├── folder/      ← folder.controller.ts, folder.service.ts (getFolders, getFolder, breadcrumbs, create, rename, move, delete), folder.service.spec.ts (unit tests for move)
 ├── deck/        ← deck.controller.ts, deck.service.ts (getDecks with stats, getDeck, create, rename, delete, move)
 │                  + learning-session.service.ts, review-session.service.ts (see learning/roadmap.md)
 ├── card/        ← card.controller.ts, card.service.ts (get, create, update, delete, sound urls)
@@ -26,6 +26,7 @@ All require `@Auth()` except `GET /languages/all`.
 | GET | `/dashboard` | none | `{ childFolders, childDecks }` at root level |
 | POST | `/folder/create` | `name, parentFolderId?` | 409 if a sibling folder has the same name |
 | PATCH | `/folder/rename` | `id, name` | 409 on sibling name conflict |
+| PATCH | `/folder/move` | `folderId, toFolderId?` | No `toFolderId` = move to root. 404 for unknown folder or target, 400 (`errors.toFolderId`) when the target is the folder itself or its descendant, 409 on name conflict in the target. Runs in a Serializable transaction so concurrent moves cannot create a parent cycle |
 | DELETE | `/folder/delete` | `id` | Cascades to child folders, decks, cards; cleans sound files |
 | GET | `/folder/:id` | | Folder + `breadcrumbs` + `childFolders` + `childDecks` |
 | POST | `/deck/create` | `name, languageWhatIKnowCode, languageWhatILearnCode, folderId?` | 404 for unknown folder or language code, 409 on name conflict in the same folder |
