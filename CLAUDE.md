@@ -45,6 +45,17 @@ All detailed project docs live in `docs-claude/`. Read the relevant file before 
 
 **Keep entries short.** 1 to 3 sentences per item: what it is, who uses it, one non-obvious gotcha. Describe the current state only, no change history or debugging stories.
 
+**Keep README.md up to date (mandatory):** the root `README.md` is the public description of the API. When a change affects something it describes, update the matching section in the same task, before reporting done:
+
+- New, removed or renamed endpoint or module → **API Endpoints** (and **Main Features** if it is a user-visible capability).
+- New or changed Prisma model → **Database Structure**.
+- Changed limits in `src/common/config.ts` → **Field Length Limits** / **Rate Limiting**; changed learning logic → **Card Learning System**.
+- Added, removed or replaced library or tool → **Project Technologies**.
+- New, removed or renamed env variable → **Environment Variables** (including the example `.env`).
+- New or changed npm scripts, ports, Docker services or top-level folders → **Additional Scripts**, **Available Services**, **Docker**, **Project Structure**.
+
+Internal refactors, private helpers and bug fixes that do not change behaviour do not touch the README. Keep its existing tone and format, and never put Claude-specific instructions in it.
+
 ---
 
 ## Agents: .claude/agents/
